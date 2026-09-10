@@ -1,0 +1,9 @@
+transaction_id,date,type,amount,category,description
+T001,2026-04-01,CREDIT,30000,Salary,Monthly salary
+T002,2026-04-02,DEBIT,500,Food,Lunch
+T003,2026-04-04,DEBIT,1000,Shopping,Clothes
+T004,2026-04-06,DEBIT,300,Transport,Metro
+T005,2026-04-10,DEBIT,2000,Bills,Electricity
+T006,2026-04-15,DEBIT,700,Food,Dinner
+T007,2026-04-20,CREDIT,5000,Other Income,Freelance
+T008,2026-04-25,DEBIT,1500,Shopping,Household
