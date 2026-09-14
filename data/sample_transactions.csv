@@ -1,9 +1,22 @@
-transaction_id,date,type,amount,category,description
-T001,2026-04-01,CREDIT,30000,Salary,Monthly salary
-T002,2026-04-02,DEBIT,500,Food,Lunch
-T003,2026-04-04,DEBIT,1000,Shopping,Clothes
-T004,2026-04-06,DEBIT,300,Transport,Metro
-T005,2026-04-10,DEBIT,2000,Bills,Electricity
-T006,2026-04-15,DEBIT,700,Food,Dinner
-T007,2026-04-20,CREDIT,5000,Other Income,Freelance
-T008,2026-04-25,DEBIT,1500,Shopping,Household
+transaction_id,user_id,date,type,amount,category,description
+T001,U001,2026-04-01,CREDIT,30000,Salary,Monthly salary
+T002,U001,2026-04-03,DEBIT,500,Food,Lunch
+T003,U001,2026-04-10,DEBIT,1000,Shopping,Clothes
+T004,U001,2026-04-15,DEBIT,1500,Bills,Electricity
+T005,U001,2026-05-01,CREDIT,30000,Salary,Monthly salary
+T006,U001,2026-05-04,DEBIT,600,Food,Lunch
+T007,U001,2026-05-12,DEBIT,1200,Shopping,Household
+T008,U001,2026-05-20,DEBIT,1400,Bills,Electricity
+T009,U001,2026-06-01,CREDIT,31000,Salary,Monthly salary
+T010,U001,2026-06-05,DEBIT,550,Food,Lunch
+T011,U001,2026-06-15,DEBIT,1100,Shopping,Household
+T012,U001,2026-06-22,DEBIT,1600,Bills,Electricity
+T013,U002,2026-04-01,CREDIT,20000,Salary,Monthly salary
+T014,U002,2026-04-05,DEBIT,5000,Shopping,Shopping
+T015,U002,2026-04-20,DEBIT,2000,Food,Dining
+T016,U002,2026-05-01,CREDIT,35000,Salary,Monthly salary
+T017,U002,2026-05-05,DEBIT,12000,Shopping,Shopping
+T018,U002,2026-05-15,DEBIT,3000,Food,Dining
+T019,U002,2026-06-01,CREDIT,18000,Salary,Monthly salary
+T020,U002,2026-06-05,DEBIT,3000,Shopping,Shopping
+T021,U002,2026-06-15,DEBIT,7000,Food,Dining
