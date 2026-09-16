@@ -25,3 +25,14 @@ monthly_spending =(
 )
 print("\nMonthly spending by user:")
 print(monthly_spending)
+
+#average
+mean_spending=monthly_spending.groupby("user_id").mean()
+#standard deviation
+std_spending=monthly_spending.groupby("user_id").std()
+
+print("\nAverage monthly spending:")
+print(mean_spending)
+
+print("\nStandard deviation of monthly spending")
+print(std_spending)
