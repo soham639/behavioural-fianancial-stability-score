@@ -36,3 +36,35 @@ print(mean_spending)
 
 print("\nStandard deviation of monthly spending")
 print(std_spending)
+
+#select credit transactions 
+credits=transactions[transactions["type"] == "CREDIT"]
+
+#monthly income by user
+monthly_income=(
+    credits.groupby(["user_id","month"])["amount"].sum())
+
+print("\nMonthly income by user:")
+print(monthly_income)
+
+#monthly income
+mean_income = monthly_income.groupby("user_id").mean()
+
+print("\nAverage monthly income:")
+print(mean_income)
+
+#variation in income
+std_income = monthly_income.groupby("user_id").std()
+
+
+print("\nStandard deviation of monthly income:")
+print(std_income)
+
+#monthly cash flow
+monthly_cash_flow=monthly_income.subtract(
+    monthly_spending,fill_value=0
+)
+
+print("\nMonthly net cash flow:")
+print(monthly_cash_flow)
+

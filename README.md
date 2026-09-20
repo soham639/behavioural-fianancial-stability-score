@@ -1,45 +1,90 @@
 # Behavioural Financial Stability Score (BFSS)
 
-A behavioural credit assessment framework using UPI transaction behaviour.
+## Overview
 
-## Project Objective
+**Behavioural Financial Stability Score (BFSS)** is a proposed behavioural credit assessment framework that explores UPI transaction behaviour as an additional source of financial behavioural information for individuals with limited or no traditional credit history.
 
-The project aims to develop a Behavioural Financial Stability Score (BFSS) that evaluates financial behaviour using patterns observed in UPI transactions.
-
-## Key Behavioural Indicators
+The project focuses on behavioural indicators such as:
 
 * Spending consistency
 * Cash-flow stability
 * Transaction regularity
 * Financial discipline
 
-## Project Goals
-
-* Analyse UPI transaction behaviour
-* Develop the BFSS framework
-* Build an explainable scoring mechanism
-* Develop and evaluate a machine learning model
-* Build a prototype/dashboard
-* Document the methodology and results
+The objective is to develop an explainable scoring framework that can potentially complement traditional credit assessment.
 
 ## Problem Statement
-Financial institutions often face difficulyy in assessing the creditworthiness of a new-to-credit customers such as students,gig workers,self-employed individuals, and first time borrowers because these customers may have limited or no traditional credit history.
 
-At the same time,these individuals actively use digital payment systems such as UPI,generating transaction data that contains behaviouaral information about their fianancial activities.However, this behavioural information remains largely underutilized in existing credit assesment approaches. 
+New-to-credit customers such as students, gig workers, self-employed individuals, and first-time borrowers may have limited traditional credit history. However, their UPI transactions contain behavioural information that can be analysed to understand financial patterns.
 
-Therefore, this project aims to explore how UPI transaction behaviour can be analysed to identify patterns such as spending consistency,cash-flow stability,transaction regularity,and fianancial discipline, and use these behavioural indicators to develop a Behavioural Fianancial Stability Score(BFSS) that can complement traditional credit assesment.
+BFSS aims to transform these transaction patterns into measurable behavioural indicators for financial assessment.
 
-## Proposed Approach(abstract)
-The project will analyse UPI transaction data to identify meaningful patterns in an individual's financial behaviour.
+## Proposed Workflow
 
-The proposed workflow will broadly involve:
-1.Data Preparation -- Clean and prepare UPI transaction data for analysis.
-2.Behavioural Analysis -- Identify behavioural indicators such as spending consistency, cash flow stability , transaction regularity , and financial discipline.
-3.BFSS Development -- Design a Behavioural Financial Stability Score based on the identified behavioural indicators.
-4.Machine Learning -- Explore and evaluate suitable machine learning techniques to support the behavioural assessment.
-5.Explainability -- Provide interpretable reasons behind the generated assessment.
-6. Prototype -- Develop a prototype/dashboard to demonstrate the proposed framework.
+```text
+UPI Transactions
+       ↓
+Data Processing
+       ↓
+Feature Engineering
+       ↓
+Behavioural Indicators
+       ↓
+BFSS Scoring
+       ↓
+Explainability
+       ↓
+Dashboard / Prototype
+```
 
-## Status
+## Current Progress
 
-🚧 Project under development
+* [x] GitHub repository and project structure
+* [x] Transaction data schema
+* [x] Multi-user, multi-month sample dataset
+* [x] Python/pandas data analysis
+* [x] Credit/debit transaction separation
+* [x] Monthly income and spending aggregation
+* [x] Net cash-flow calculation
+* [x] Mean and standard deviation analysis
+* [x] Initial feature-engineering framework
+* [x] Team work division
+
+### Currently Working On
+
+* [ ] Behavioural feature engineering
+* [ ] Transaction regularity
+* [ ] BFSS scoring methodology
+* [ ] Backend prototype
+* [ ] Frontend prototype
+* [ ] Middleware/API integration
+* [ ] Literature review
+
+## Team Responsibilities
+
+| Area                         | Responsibility                                                 |
+| ---------------------------- | -------------------------------------------------------------- |
+| **Backend & Business Logic** | Data processing, feature engineering, BFSS, ML, explainability |
+| **Frontend**                 | Dashboard and visualisation                                    |
+| **Middleware**               | API and frontend-backend integration                           |
+| **Research**                 | Literature review, research gap, documentation                 |
+
+## Development Roadmap
+
+| Phase                     |  Days |
+| ------------------------- | ----: |
+| Project Setup             |   1–2 |
+| Data & Analysis           |   3–5 |
+| Feature Engineering       |   6–9 |
+| BFSS Logic                | 10–13 |
+| EDA & Dataset Preparation | 14–17 |
+| Machine Learning          | 18–21 |
+| Explainability            | 22–24 |
+| Prototype & Integration   | 25–27 |
+| Testing & Evaluation      |    28 |
+| Documentation             |    29 |
+| Finalization              |    30 |
+
+## Project Goal
+
+To demonstrate how UPI transaction behaviour can be transformed into measurable and explainable financial behavioural indicators that may complement traditional credit assessment.
