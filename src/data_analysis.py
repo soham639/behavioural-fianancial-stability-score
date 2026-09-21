@@ -68,3 +68,19 @@ monthly_cash_flow=monthly_income.subtract(
 print("\nMonthly net cash flow:")
 print(monthly_cash_flow)
 
+#Monthly transaction count
+monthly_transaction_count=(transactions.groupby(["user_id","month"]).size())
+
+print("\nMonthly transaction count by user:")
+print(monthly_transaction_count)
+
+#average transaction count
+mean_transaction_count=(monthly_transaction_count.groupby("user_id").mean())
+print("\nAverage monthly transaction count:")
+print(mean_transaction_count)
+
+#variation in transaction frequency
+std_transaction_count=(monthly_transaction_count.groupby("user_id").std())
+print("\nStandard deviation of monthly transaction count:")
+print(std_transaction_count)
+
