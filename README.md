@@ -47,18 +47,19 @@ Dashboard / Prototype
 * [x] Monthly income and spending aggregation
 * [x] Net cash-flow calculation
 * [x] Mean and standard deviation analysis
-* [x] Initial feature-engineering framework
-* [x] Team work division
+* [x] Transaction frequency analysis
+* [x] Initial behavioural feature development
+* [x] Literature review
+* [x] Team responsibility division
 
 ### Currently Working On
 
-* [ ] Behavioural feature engineering
-* [ ] Transaction regularity
-* [ ] BFSS scoring methodology
+* [ ] Consolidated user-level feature table
+* [ ] Behavioural indicator formulation
+* [ ] Initial BFSS scoring methodology
 * [ ] Backend prototype
 * [ ] Frontend prototype
 * [ ] Middleware/API integration
-* [ ] Literature review
 
 ## Team Responsibilities
 
