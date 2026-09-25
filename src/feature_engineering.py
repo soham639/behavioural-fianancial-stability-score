@@ -39,8 +39,7 @@ def create_user_features(transactions):
         "cash_flow_std": monthly_cash_flow.groupby("user_id").std().fillna(0),
     }
 
-    feature_table = features["avg_income"].to_frame()
-
+    feature_table = features["avg_income"].rename("avg_income").to_frame()
     for name, series in features.items():
         if name != "avg_income":
             feature_table[name] = series

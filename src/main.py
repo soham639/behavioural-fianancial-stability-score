@@ -10,7 +10,11 @@ def main():
     transactions = load_transactions(DATA_PATH)
 
     feature_table = create_user_features(transactions)
+    print("\nFeature table columns:")
+    print(feature_table.columns)
 
+    print("\nFeature table:")
+    print(feature_table)
     results = generate_scores(feature_table)
 
     print("\nUser Feature Table:")
