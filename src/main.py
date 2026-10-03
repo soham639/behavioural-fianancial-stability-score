@@ -3,7 +3,7 @@ from feature_engineering import create_user_features
 from bfss_engine import generate_scores
 
 
-DATA_PATH = "data/sample_transactions.csv"
+DATA_PATH = "data/synthetic_transactions.csv"
 
 
 def main():
@@ -13,8 +13,8 @@ def main():
     print("\nFeature table columns:")
     print(feature_table.columns)
 
-    print("\nFeature table:")
-    print(feature_table)
+    print("\nFull Feature Table:")
+    print(feature_table.to_string(index=False))
     results = generate_scores(feature_table)
 
     print("\nUser Feature Table:")
@@ -28,9 +28,10 @@ def main():
                 "spending_consistency",
                 "income_stability",
                 "transaction_regularity",
+                "financial_discipline",
                 "bfss"
             ]
-        ]
+        ].to_string(index=False)
     )
 
 

@@ -21,11 +21,16 @@ def calculate_bfss(row):
         row["transaction_std"],
         max(row["avg_transactions"], 1)
     )
+    financial_discipline = max(
+        0,
+        min(100, 100 - (row["avg_spending_ratio"] * 100))
+    )
 
     bfss = (
-        0.4 * spending_consistency
-        + 0.35 * income_stability
+        0.25 * spending_consistency
+        + 0.25 * income_stability
         + 0.25 * transaction_regularity
+        + 0.25 * financial_discipline
     )
 
     return round(bfss, 2)
@@ -56,6 +61,9 @@ def generate_scores(feature_table):
             max(row["avg_transactions"], 1)
         ),
         axis=1
+    )
+    result["financial_discipline"] = result["avg_spending_ratio"].apply(
+    lambda ratio: max(0, min(100, 100 - (ratio * 100)))
     )
 
     result["bfss"] = result.apply(calculate_bfss, axis=1)

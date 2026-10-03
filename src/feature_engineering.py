@@ -24,6 +24,9 @@ def create_user_features(transactions):
         monthly_spending,
         fill_value=0
     )
+    monthly_spending_ratio = (
+    monthly_spending / monthly_income
+    )
 
     features = {
         "avg_income": monthly_income.groupby("user_id").mean(),
@@ -32,6 +35,8 @@ def create_user_features(transactions):
         "avg_spending": monthly_spending.groupby("user_id").mean(),
         "spending_std": monthly_spending.groupby("user_id").std().fillna(0),
 
+        "avg_spending_ratio": monthly_spending_ratio.groupby("user_id").mean(),
+        
         "avg_transactions": monthly_transaction_count.groupby("user_id").mean(),
         "transaction_std": monthly_transaction_count.groupby("user_id").std().fillna(0),
 
