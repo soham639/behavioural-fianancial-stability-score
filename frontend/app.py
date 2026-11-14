@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 from pathlib import Path
+import requests
 
 # Try importing Plotly, fallback gracefully if unavailable
 HAS_PLOTLY = False
@@ -21,6 +22,7 @@ st.set_page_config(
 )
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "demo_transactions.csv"
+API_URL = "http://127.0.0.1:8000"
 
 @st.cache_data
 def load_demo_data():
@@ -357,7 +359,14 @@ with st.sidebar:
     st.markdown("<div style='font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 600; margin-bottom: 8px;'>Navigation</div>", unsafe_allow_html=True)
     page = st.radio(
         "Navigation",
-        ["Dashboard Overview", "Behavioural Analytics", "Explainable Score", "Score Simulator", "ML Benchmarks"],
+        [
+            "Dashboard Overview",
+            "New User Assessment",
+            "Behavioural Analytics",
+            "Explainable Score",
+            "Score Simulator",
+            "ML Benchmarks"
+        ],
         label_visibility="collapsed"
     )
 
@@ -369,47 +378,79 @@ with st.sidebar:
     st.markdown("""
     <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 14px;">
         <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #10B981; margin-bottom: 4px;">
-            <span style="width: 8px; height: 8px; background: #10B981; border-radius: 50%; display: inline-block;"></span> Prototype Mode
+            <span style="width: 8px; height: 8px; background: #10B981; border-radius: 50%; display: inline-block;"></span> System Status
         </div>
-        <div style="font-size: 11px; color: #94A3B8;">Demo Data • Backend Integration Pending</div>
+        <div style="font-size: 11px; color: #94A3B8;">FastAPI Connected • BFSS Assessment Active</div>
     </div>
     """, unsafe_allow_html=True)
 
-# -------------------- Feature Calculation Logic --------------------
-def calculate_user_features(user_df):
-    credits = user_df.loc[user_df["type"] == "CREDIT", "amount"].sum()
-    debits = user_df.loc[user_df["type"] == "DEBIT", "amount"].sum()
-    months = user_df["date"].dt.to_period("M").astype(str)
-    
-    monthly_spend = user_df[user_df["type"] == "DEBIT"].groupby(months)["amount"].sum()
-    monthly_income = user_df[user_df["type"] == "CREDIT"].groupby(months)["amount"].sum()
-    
-    spend_cv = (monthly_spend.std() / monthly_spend.mean()) if len(monthly_spend) > 1 and monthly_spend.mean() > 0 else 0
-    income_cv = (monthly_income.std() / monthly_income.mean()) if len(monthly_income) > 1 and monthly_income.mean() > 0 else 0
-    
-    spending_consistency = int(np.clip(100 - spend_cv * 100, 0, 100))
-    cash_flow_stability = int(np.clip(100 - income_cv * 100, 0, 100))
-    regularity = int(np.clip(100 * min(1, len(user_df) / (len(monthly_income) * 8 if len(monthly_income) else 8)), 0, 100))
-    
-    bfss = int(round(0.40 * spending_consistency + 0.35 * cash_flow_stability + 0.25 * regularity))
-    return credits, debits, spending_consistency, cash_flow_stability, regularity, bfss, monthly_spend, monthly_income
+
+# -------------------- Backend-Based Feature Calculation --------------------
+
+def get_backend_assessment(user_id):
+    try:
+        response = requests.get(
+            f"{API_URL}/assessment/{user_id}",
+            timeout=15
+        )
+        response.raise_for_status()
+        return response.json()
+
+    except requests.exceptions.RequestException as error:
+        st.error(f"Could not retrieve BFSS assessment: {error}")
+        return None
+
 
 user_df = df[df["user_id"] == selected_user].copy()
-credits, debits, spend_cons, cash_stab, regularity, bfss, monthly_spend, monthly_income = calculate_user_features(user_df)
+
+backend_result = get_backend_assessment(selected_user)
+
+if backend_result is None:
+    st.warning("No backend assessment available for this user.")
+    st.stop()
+
+bfss = float(backend_result["bfss"])
+spend_cons = float(backend_result["spending_consistency"])
+cash_stab = float(backend_result["income_stability"])
+regularity = float(backend_result["transaction_regularity"])
+financial_discipline = float(backend_result["financial_discipline"])
+
+risk_label = str(backend_result["behaviour_label"])
+
+credits = user_df.loc[
+    user_df["type"] == "CREDIT", "amount"
+].sum()
+
+debits = user_df.loc[
+    user_df["type"] == "DEBIT", "amount"
+].sum()
+
+user_df["month"] = user_df["date"].dt.to_period("M")
+
+monthly_spend = (
+    user_df[user_df["type"] == "DEBIT"]
+    .groupby("month")["amount"].sum()
+)
+
+monthly_income = (
+    user_df[user_df["type"] == "CREDIT"]
+    .groupby("month")["amount"].sum()
+)
+
 net_cash = credits - debits
 
-if bfss >= 70:
-    risk_label = "Low Risk / Stable"
-    risk_badge = f'<span class="badge-stable">● {risk_label}</span>'
+if risk_label == "Stable":
+    risk_badge = '<span class="badge-stable">● Stable</span>'
     score_color = "#10B981"
-elif bfss >= 45:
-    risk_label = "Moderate Risk"
-    risk_badge = f'<span class="badge-moderate">● {risk_label}</span>'
+
+elif risk_label == "Moderate":
+    risk_badge = '<span class="badge-moderate">● Moderate</span>'
     score_color = "#F59E0B"
+
 else:
-    risk_label = "High Risk / Needs Review"
-    risk_badge = f'<span class="badge-risk">● {risk_label}</span>'
+    risk_badge = '<span class="badge-risk">● Unstable</span>'
     score_color = "#EF4444"
+
 
 # -------------------- Gauge Helper Function --------------------
 def create_score_gauge(score, title="BFSS Score"):
@@ -427,9 +468,9 @@ def create_score_gauge(score, title="BFSS Score"):
             'bgcolor': "rgba(15, 23, 42, 0.6)",
             'bordercolor': "rgba(255, 255, 255, 0.1)",
             'steps': [
-                {'range': [0, 45], 'color': 'rgba(239, 68, 68, 0.15)'},
-                {'range': [45, 70], 'color': 'rgba(245, 158, 11, 0.15)'},
-                {'range': [70, 100], 'color': 'rgba(16, 185, 129, 0.15)'}
+                {'range': [0, 65], 'color': 'rgba(239, 68, 68, 0.15)'},
+                {'range': [65, 80], 'color': 'rgba(245, 158, 11, 0.15)'},
+                {'range': [80, 100], 'color': 'rgba(16, 185, 129, 0.15)'}
             ],
             'threshold': {
                 'line': {'color': "#FFFFFF", 'width': 3},
@@ -517,7 +558,7 @@ if page == "Dashboard Overview":
         
         st.markdown(f"""
         <div style="font-size:13px; color:#94A3B8; margin-top: -10px;">
-            Weighted Composite Score (0.40 Spend + 0.35 Cashflow + 0.25 Regularity)
+            Weighted Composite Score (25% each across four behavioural indicators)
         </div>
         """, unsafe_allow_html=True)
         st.markdown('</div>', unsafe_allow_html=True)
@@ -527,7 +568,7 @@ if page == "Dashboard Overview":
         st.markdown(f"""
         <div class="indicator-card">
             <div class="indicator-header">
-                <span class="indicator-name">Spending Consistency (Weight: 40%)</span>
+                <span class="indicator-name">Spending Consistency (Weight: 25%)</span>
                 <span class="indicator-val">{spend_cons} / 100</span>
             </div>
             <div class="progress-bg">
@@ -543,7 +584,7 @@ if page == "Dashboard Overview":
         st.markdown(f"""
         <div class="indicator-card">
             <div class="indicator-header">
-                <span class="indicator-name">Cash-flow Stability (Weight: 35%)</span>
+                <span class="indicator-name">Income Stability (Weight: 25%)</span>
                 <span class="indicator-val">{cash_stab} / 100</span>
             </div>
             <div class="progress-bg">
@@ -571,61 +612,281 @@ if page == "Dashboard Overview":
         </div>
         """, unsafe_allow_html=True)
 
-    # Observations and Pipeline Architecture Section
-    st.markdown('<div class="section-header"><div class="section-title">Behavioural Insights & Engine Pipeline</div></div>', unsafe_allow_html=True)
-    
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
-        st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Key Behavioural Diagnostics</div>", unsafe_allow_html=True)
-        
+        # Financial Discipline Card
         st.markdown(f"""
-        <div class="insight-box">
-            <strong>Spending Variance Index:</strong> {spend_cons}/100. {"High consistency detected across spending categories." if spend_cons >= 70 else "Moderate month-to-month spending fluctuations observed."}
-        </div>
-        <div class="insight-box">
-            <strong>Income Stability Index:</strong> {cash_stab}/100. {"Recurring income deposits confirm stable cash flow." if cash_stab >= 70 else "Irregular credit patterns detected."}
-        </div>
-        <div class="insight-box">
-            <strong>Active Frequency Density:</strong> {regularity}/100. Total of {len(user_df)} transaction events analyzed across the current timeframe.
+        <div class="indicator-card">
+            <div class="indicator-header">
+                <span class="indicator-name">Financial Discipline (Weight: 25%)</span>
+                <span class="indicator-val">{financial_discipline:.2f} / 100</span>
+            </div>
+            <div class="progress-bg">
+                <div class="progress-fill"
+                     style="width: {financial_discipline}%; background: linear-gradient(90deg, #F59E0B, #10B981);">
+                </div>
+            </div>
+            <div style="font-size:12px; color:#64748B; margin-top:8px;">
+                Measures financial discipline using the backend behavioural scoring framework.
+            </div>
         </div>
         """, unsafe_allow_html=True)
+
+    # Observations and Pipeline Architecture Section
+    
+    st.markdown(
+        '<div class="section-header"><div class="section-title">Behavioural Insights & Engine Pipeline</div></div>',
+        unsafe_allow_html=True
+    )
+
+    col_a, col_b = st.columns(2)
+
+    with col_a:
+        st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
+
+        st.markdown(
+            "<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Key Behavioural Diagnostics</div>",
+            unsafe_allow_html=True
+        )
+
+        st.markdown(f"""
+        <div class="insight-box">
+            <strong>Spending Consistency (25%):</strong>
+            {spend_cons:.2f}/100.
+            {"Consistent spending pattern observed." if spend_cons >= 70 else "Spending fluctuations observed."}
+        </div>
+
+        <div class="insight-box">
+            <strong>Income Stability (25%):</strong>
+            {cash_stab:.2f}/100.
+            {"Income patterns are relatively stable." if cash_stab >= 70 else "Income variations observed."}
+        </div>
+
+        <div class="insight-box">
+            <strong>Transaction Regularity (25%):</strong>
+            {regularity:.2f}/100.
+            Transaction activity across the observed period.
+        </div>
+
+        <div class="insight-box">
+            <strong>Financial Discipline (25%):</strong>
+            {financial_discipline:.2f}/100.
+            Behavioural financial discipline indicator.
+        </div>
+        """, unsafe_allow_html=True)
+
         st.markdown('</div>', unsafe_allow_html=True)
 
     with col_b:
         st.markdown('<div class="pipeline-container">', unsafe_allow_html=True)
-        st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>BFSS Scoring Pipeline Architecture</div>", unsafe_allow_html=True)
-        
-        # Pipeline rendered with Streamlit columns to avoid exposing raw SVG markup
+
+        st.markdown(
+            "<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>BFSS Scoring Pipeline Architecture</div>",
+            unsafe_allow_html=True
+        )
+
         pipeline_steps = [
-            ("UPI Data", "Raw Logs", "#3B82F6"),
-            ("ETL Cleaning", "Normalization", "#475569"),
-            ("Tri-Indicator Engine", "CV Calculation", "#6366F1"),
-            ("BFSS Assessment", "Explainable Output", "#3B82F6")
+            ("UPI Data", "Raw Transactions", "#3B82F6"),
+            ("ETL Cleaning", "Data Processing", "#475569"),
+            ("Feature Engineering", "Behavioural Indicators", "#6366F1"),
+            ("BFSS Engine", "Four Equal Weights", "#3B82F6"),
+            ("Decision Tree", "ML Classification", "#06B6D4")
         ]
-        pipeline_cols = st.columns([1.15, 0.18, 1.15, 0.18, 1.35, 0.18, 1.55])
-        positions = [0, 2, 4, 6]
+
+        pipeline_cols = st.columns([1, 0.15, 1, 0.15, 1, 0.15, 1, 0.15, 1])
+
+        positions = [0, 2, 4, 6, 8]
+
         for i, pos in enumerate(positions):
             title, subtitle, border = pipeline_steps[i]
+
             with pipeline_cols[pos]:
-                if i == len(pipeline_steps) - 1:
-                    st.markdown(f"""
-                    <div style="background:linear-gradient(135deg,#3B82F6,#6366F1);border-radius:10px;padding:13px 10px;text-align:center;min-height:62px;display:flex;flex-direction:column;justify-content:center;">
-                        <div style="color:#FFFFFF;font-size:12px;font-weight:700;">{title}</div>
-                        <div style="color:#E2E8F0;font-size:9px;margin-top:5px;">{subtitle}</div>
+                st.markdown(f"""
+                <div style="background:#1E293B;
+                            border:1px solid {border};
+                            border-radius:8px;
+                            padding:12px 5px;
+                            text-align:center;
+                            min-height:75px;
+                            display:flex;
+                            flex-direction:column;
+                            justify-content:center;">
+                    <div style="color:#F8FAFC;font-size:11px;font-weight:700;">
+                        {title}
                     </div>
-                    """, unsafe_allow_html=True)
-                else:
-                    st.markdown(f"""
-                    <div style="background:#1E293B;border:1px solid {border};border-radius:8px;padding:12px 8px;text-align:center;min-height:62px;display:flex;flex-direction:column;justify-content:center;">
-                        <div style="color:#F8FAFC;font-size:11px;font-weight:600;">{title}</div>
-                        <div style="color:#64748B;font-size:9px;margin-top:5px;">{subtitle}</div>
+                    <div style="color:#94A3B8;font-size:9px;margin-top:5px;">
+                        {subtitle}
                     </div>
-                    """, unsafe_allow_html=True)
+                </div>
+                """, unsafe_allow_html=True)
+
             if i < len(positions) - 1:
                 with pipeline_cols[pos + 1]:
-                    st.markdown("<div style='text-align:center;color:#64748B;font-size:20px;padding-top:18px;'>→</div>", unsafe_allow_html=True)
+                    st.markdown(
+                        "<div style='text-align:center;color:#64748B;font-size:18px;padding-top:25px;'>→</div>",
+                        unsafe_allow_html=True
+                    )
+
         st.markdown('</div>', unsafe_allow_html=True)
+
+
+# ==============================================================================
+# NEW PAGE: NEW USER ASSESSMENT
+# ==============================================================================
+elif page == "New User Assessment":
+
+    st.markdown("""
+    <div class="executive-header">
+        <h1>New User Behavioural Assessment</h1>
+        <p>Enter UPI transaction details to generate a BFSS and ML assessment.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("### User Information")
+    user_id = st.text_input("Enter New User ID", placeholder="Example: U028")
+
+    st.markdown("### Transaction Details")
+    st.caption("Enter transactions from at least two different months.")
+
+    initial_transactions = pd.DataFrame([
+        {
+            "date": pd.Timestamp("2026-01-05").date(),
+            "type": "CREDIT",
+            "amount": 25000.0,
+            "category": "Salary",
+            "description": "Monthly salary"
+        },
+        {
+            "date": pd.Timestamp("2026-01-15").date(),
+            "type": "DEBIT",
+            "amount": 6000.0,
+            "category": "Shopping",
+            "description": "Monthly expenses"
+        }
+    ])
+
+    with st.form("assessment_form"):
+        transaction_data = st.data_editor(
+            initial_transactions,
+            num_rows="dynamic",
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "type": st.column_config.SelectboxColumn(
+                    "Type",
+                    options=["CREDIT", "DEBIT"],
+                    required=True
+                ),
+                "amount": st.column_config.NumberColumn(
+                    "Amount (₹)",
+                    min_value=0.01,
+                    required=True
+                )
+            }
+        )
+
+        submitted = st.form_submit_button(
+            "Assess User",
+            use_container_width=True,
+            type="primary"
+        )
+
+    if submitted:
+        if not user_id.strip():
+            st.error("Please enter a User ID.")
+
+        elif transaction_data.empty:
+            st.error("Please enter at least one transaction.")
+
+        elif transaction_data.isnull().any().any():
+            st.error("Please complete all transaction fields.")
+
+        elif (transaction_data["amount"] <= 0).any():
+            st.error("Transaction amounts must be positive.")
+
+        else:
+            payload = {
+                "user_id": user_id.strip(),
+                "transactions": [
+                    {
+                        "date": row["date"].isoformat(),
+                        "type": row["type"],
+                        "amount": float(row["amount"]),
+                        "category": row["category"],
+                        "description": row["description"]
+                    }
+                    for _, row in transaction_data.iterrows()
+                ]
+            }
+
+            try:
+                response = requests.post(
+                    f"{API_URL}/assess",
+                    json=payload,
+                    timeout=30
+                )
+
+                if response.status_code == 200:
+                    result = response.json()
+                    st.session_state["latest_assessment"] = result
+                    st.success("Assessment completed successfully!")
+
+                else:
+                    st.error(f"Assessment failed: {response.text}")
+
+            except requests.exceptions.ConnectionError:
+                st.error("Cannot connect to the BFSS API. Please start the FastAPI server.")
+
+            except requests.exceptions.RequestException as error:
+                st.error(f"Request error: {error}")
+
+    # Display the latest assessment
+    if "latest_assessment" in st.session_state:
+        result = st.session_state["latest_assessment"]
+
+        st.markdown("---")
+        st.markdown("## Assessment Results")
+
+        score = float(result["bfss"])
+        behaviour = str(result["behaviour_label"])
+        ml_prediction = str(result["ml_prediction"])
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            st.metric("BFSS Score", f"{score:.2f} / 100")
+
+        with col2:
+            st.metric("Behavioural Category", behaviour)
+
+        with col3:
+            st.metric("ML Prediction", ml_prediction)
+
+        st.markdown("### Behavioural Indicators")
+
+        indicators = {
+            "Spending Consistency": "spending_consistency",
+            "Income Stability": "income_stability",
+            "Transaction Regularity": "transaction_regularity",
+            "Financial Discipline": "financial_discipline"
+        }
+
+        for label, key in indicators.items():
+            value = float(result[key])
+            st.write(f"**{label}: {value:.2f} / 100**")
+            st.progress(max(0.0, min(1.0, value / 100)))
+
+        st.markdown("### Machine Learning Information")
+        accuracy = result.get("ml_test_accuracy")
+
+        if accuracy is not None:
+            st.info(
+                f"Decision Tree test accuracy on the existing test split: "
+                f"{accuracy}%"
+            )
+
+        st.caption(
+            "Prototype note: ML categories are trained using BFSS-derived "
+            "labels. This is not independently validated credit-risk prediction."
+        )
 
 # ==============================================================================
 # PAGE 2: BEHAVIOURAL ANALYTICS
@@ -645,7 +906,7 @@ elif page == "Behavioural Analytics":
         st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Monthly Outflow (Debit Trends)</div>", unsafe_allow_html=True)
         if HAS_PLOTLY and len(monthly_spend):
             fig_spd = px.bar(
-                x=monthly_spend.index,
+                x=monthly_spend.index.astype(str),
                 y=monthly_spend.values,
                 labels={'x': 'Month', 'y': 'Amount (₹)'},
                 color_discrete_sequence=['#3B82F6']
@@ -669,7 +930,7 @@ elif page == "Behavioural Analytics":
         st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Monthly Inflow (Credit Trends)</div>", unsafe_allow_html=True)
         if HAS_PLOTLY and len(monthly_income):
             fig_inc = px.bar(
-                x=monthly_income.index,
+                x=monthly_income.index.astype(str),
                 y=monthly_income.values,
                 labels={'x': 'Month', 'y': 'Amount (₹)'},
                 color_discrete_sequence=['#10B981']
@@ -724,148 +985,221 @@ elif page == "Behavioural Analytics":
         st.dataframe(display_df, use_container_width=True, hide_index=True, height=250)
         st.markdown('</div>', unsafe_allow_html=True)
 
+
+
 # ==============================================================================
 # PAGE 3: EXPLAINABLE SCORE
 # ==============================================================================
 elif page == "Explainable Score":
+
     st.markdown(f"""
     <div class="executive-header">
-        <h1>Explainable BFSS — Prototype Reason Codes</h1>
-        <p>Transparent feature contribution decomposition explaining why score for <strong>{selected_user}</strong> is <strong>{bfss}/100</strong>.</p>
+        <h1>Explainable BFSS Assessment</h1>
+        <p>Four equally weighted behavioural indicators explaining the score for
+        <strong>{selected_user}</strong>: {bfss:.2f}/100.</p>
     </div>
     """, unsafe_allow_html=True)
 
+    indicator_values = [
+        spend_cons,
+        cash_stab,
+        regularity,
+        financial_discipline
+    ]
+
+    indicator_names = [
+        "Spending Consistency",
+        "Income Stability",
+        "Transaction Regularity",
+        "Financial Discipline"
+    ]
+
+    contributions = [value * 0.25 for value in indicator_values]
+
     c1, c2 = st.columns([1.5, 1.0])
+
     with c1:
         st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
-        st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Feature Contribution Waterfall</div>", unsafe_allow_html=True)
-        
+
+        st.markdown(
+            "<div style='font-size:15px;font-weight:700;color:white;margin-bottom:14px;'>BFSS Score Contribution</div>",
+            unsafe_allow_html=True
+        )
+
         if HAS_PLOTLY:
             fig_wf = go.Figure(go.Waterfall(
-                name="Score Factors",
+                name="BFSS Contributions",
                 orientation="v",
-                measure=["relative", "relative", "relative", "total"],
-                x=["Spending Consistency\n(40%)", "Cash-flow Stability\n(35%)", "Transaction Regularity\n(25%)", "Final Score"],
-                y=[spend_cons * 0.40, cash_stab * 0.35, regularity * 0.25, 0],
+                measure=["relative", "relative", "relative", "relative", "total"],
+                x=indicator_names + ["BFSS Score"],
+                y=contributions + [0],
                 connector={"line": {"color": "#475569"}},
-                decreasing={"marker": {"color": "#EF4444"}},
                 increasing={"marker": {"color": "#3B82F6"}},
                 totals={"marker": {"color": score_color}}
             ))
+
             fig_wf.update_layout(
                 paper_bgcolor='rgba(0,0,0,0)',
                 plot_bgcolor='rgba(0,0,0,0)',
                 font=dict(color="#94A3B8"),
                 margin=dict(l=20, r=20, t=20, b=20),
-                height=300,
-                yaxis=dict(gridcolor='rgba(255,255,255,0.05)', title="Points Contributed")
+                height=320,
+                yaxis=dict(
+                    gridcolor='rgba(255,255,255,0.05)',
+                    title="Score Contribution"
+                )
             )
+
             st.plotly_chart(fig_wf, use_container_width=True)
         else:
             st.info("Plotly graph unavailable.")
+
         st.markdown('</div>', unsafe_allow_html=True)
 
     with c2:
         st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
-        st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Interpretable Reason Codes</div>", unsafe_allow_html=True)
-        
-        r1_type = "badge-stable" if spend_cons >= 70 else "badge-moderate"
-        r2_type = "badge-stable" if cash_stab >= 70 else "badge-moderate"
-        r3_type = "badge-stable" if regularity >= 70 else "badge-moderate"
 
-        st.markdown(f"""
-        <div style="margin-bottom:14px;">
-            <div style="display:flex; justify-style:space-between; margin-bottom:4px;">
-                <span style="color:white; font-weight:600; font-size:13px;">[RC-01] Spending Variance</span>
-                <span class="{r1_type}" style="font-size:10px; padding:2px 8px;">+{spend_cons * 0.40:.1f} pts</span>
-            </div>
-            <div style="font-size:12px; color:#94A3B8;">Coefficient of variation in monthly expenditure impact.</div>
-        </div>
+        st.markdown(
+            "<div style='font-size:15px;font-weight:700;color:white;margin-bottom:14px;'>Indicator Breakdown</div>",
+            unsafe_allow_html=True
+        )
 
-        <div style="margin-bottom:14px;">
-            <div style="display:flex; justify-style:space-between; margin-bottom:4px;">
-                <span style="color:white; font-weight:600; font-size:13px;">[RC-02] Inflow Regularity</span>
-                <span class="{r2_type}" style="font-size:10px; padding:2px 8px;">+{cash_stab * 0.35:.1f} pts</span>
+        for name, value, contribution in zip(
+            indicator_names,
+            indicator_values,
+            contributions
+        ):
+            st.markdown(f"""
+            <div style="margin-bottom:18px;">
+                <div style="color:white;font-weight:600;font-size:13px;">
+                    {name} (25%)
+                </div>
+                <div style="font-size:12px;color:#94A3B8;margin-top:5px;">
+                    Indicator: {value:.2f}/100
+                    | Contribution: {contribution:.2f} points
+                </div>
             </div>
-            <div style="font-size:12px; color:#94A3B8;">Consistency of monthly credit salary/income deposits.</div>
-        </div>
+            """, unsafe_allow_html=True)
 
-        <div style="margin-bottom:14px;">
-            <div style="display:flex; justify-style:space-between; margin-bottom:4px;">
-                <span style="color:white; font-weight:600; font-size:13px;">[RC-03] Active Density</span>
-                <span class="{r3_type}" style="font-size:10px; padding:2px 8px;">+{regularity * 0.25:.1f} pts</span>
-            </div>
-            <div style="font-size:12px; color:#94A3B8;">Volume of monthly UPI activity and transaction density.</div>
-        </div>
-        """, unsafe_allow_html=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
-    st.markdown('<div style="height: 16px;"></div>', unsafe_allow_html=True)
-    st.markdown("""
-    <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 18px; color: #94A3B8; font-size: 13px;">
-        <strong style="color:#F8FAFC;">Governance & Explainability Standard:</strong> Reason codes are generated from the current prototype scoring logic. Final model governance and explainability will be validated after backend and ML integration.
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown("---")
+
+    st.markdown("### Scoring Methodology")
+
+    st.info(
+        "BFSS = (Spending Consistency × 0.25) + "
+        "(Income Stability × 0.25) + "
+        "(Transaction Regularity × 0.25) + "
+        "(Financial Discipline × 0.25)"
+    )
+
+    st.caption(
+        "This is a prototype behavioural assessment framework. "
+        "Its scoring methodology is not independently validated "
+        "as a creditworthiness measure."
+    )
+
+
+
 
 # ==============================================================================
 # PAGE 4: SCORE SIMULATOR
 # ==============================================================================
 elif page == "Score Simulator":
-    st.markdown(f"""
+
+    st.markdown("""
     <div class="executive-header">
         <h1>BFSS What-If Scenario Simulator</h1>
-        <p>Model financial behavior changes and analyze projected impact on risk classification.</p>
+        <p>Explore how changes in four behavioural indicators affect the BFSS score.</p>
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown("<div style='font-size:14px; font-weight:600; color:white; margin-bottom:12px;'>Preset Scenarios</div>", unsafe_allow_html=True)
-    sc1, sc2, sc3 = st.columns(3)
-    
-    preset_choice = st.radio("Scenario Presets", ["Custom Tuning", "Optimal Financial Discipline", "High Spending Volatility"], horizontal=True, label_visibility="collapsed")
-    
-    if preset_choice == "Optimal Financial Discipline":
-        init_spend, init_cash, init_reg = 95, 90, 85
-    elif preset_choice == "High Spending Volatility":
-        init_spend, init_cash, init_reg = 35, 45, 50
+    st.markdown("### Adjust Behavioural Indicators")
+
+    sim_spend = st.slider(
+        "Spending Consistency (25%)",
+        0, 100, int(spend_cons)
+    )
+
+    sim_income = st.slider(
+        "Income Stability (25%)",
+        0, 100, int(cash_stab)
+    )
+
+    sim_regularity = st.slider(
+        "Transaction Regularity (25%)",
+        0, 100, int(regularity)
+    )
+
+    sim_discipline = st.slider(
+        "Financial Discipline (25%)",
+        0, 100, int(financial_discipline)
+    )
+
+    simulated_score = (
+        sim_spend * 0.25
+        + sim_income * 0.25
+        + sim_regularity * 0.25
+        + sim_discipline * 0.25
+    )
+
+    simulated_score = round(simulated_score, 2)
+
+    if simulated_score >= 80:
+        simulated_category = "Stable"
+        simulated_color = "#10B981"
+    elif simulated_score >= 65:
+        simulated_category = "Moderate"
+        simulated_color = "#F59E0B"
     else:
-        init_spend, init_cash, init_reg = spend_cons, cash_stab, regularity
+        simulated_category = "Unstable"
+        simulated_color = "#EF4444"
 
-    col_sim_left, col_sim_right = st.columns([1.5, 1.0])
-    
-    with col_sim_left:
-        st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
-        st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Adjust Sub-Indicator Parameters</div>", unsafe_allow_html=True)
-        
-        sim_spend = st.slider("Spending Consistency (40% Weight)", 0, 100, init_spend)
-        sim_cash = st.slider("Cash-flow Stability (35% Weight)", 0, 100, init_cash)
-        sim_reg = st.slider("Transaction Regularity (25% Weight)", 0, 100, init_reg)
-        
-        simulated_score = int(round(0.40 * sim_spend + 0.35 * sim_cash + 0.25 * sim_reg))
-        score_delta = simulated_score - bfss
-        
-        st.markdown('</div>', unsafe_allow_html=True)
+    score_delta = simulated_score - bfss
 
-    with col_sim_right:
-        st.markdown('<div class="kpi-card" style="text-align:center;">', unsafe_allow_html=True)
-        st.markdown("<div style='font-size:13px; font-weight:600; color:#94A3B8; text-transform:uppercase;'>Simulated BFSS Assessment</div>", unsafe_allow_html=True)
-        
-        delta_color = "#10B981" if score_delta >= 0 else "#EF4444"
-        delta_str = f"+{score_delta}" if score_delta >= 0 else f"{score_delta}"
-        
-        if HAS_PLOTLY:
-            fig_sim = create_score_gauge(simulated_score, "Simulated Result")
-            st.plotly_chart(fig_sim, use_container_width=True, config={'displayModeBar': False})
-        else:
-            st.markdown(f"<h1 style='font-size:56px; color:{score_color};'>{simulated_score}</h1>", unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown("### Simulated Assessment")
 
-        st.markdown(f"""
-        <div style="margin-top:-10px;">
-            <span style="background:rgba(255,255,255,0.06); padding:6px 14px; border-radius:999px; font-size:13px; font-weight:700; color:{delta_color};">
-                Variance Delta: {delta_str} pts
-            </span>
-        </div>
-        """, unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric(
+            "Simulated BFSS",
+            f"{simulated_score:.2f}/100",
+            f"{score_delta:+.2f} points"
+        )
+
+    with col2:
+        st.metric(
+            "Simulated Category",
+            simulated_category
+        )
+
+    with col3:
+        st.metric(
+            "Original BFSS",
+            f"{bfss:.2f}/100"
+        )
+
+    if HAS_PLOTLY:
+        fig_sim = create_score_gauge(
+            simulated_score,
+            "Simulated BFSS Score"
+        )
+        st.plotly_chart(
+            fig_sim,
+            use_container_width=True,
+            config={"displayModeBar": False}
+        )
+
+    st.caption(
+        "This is a hypothetical rule-based simulation using four equally "
+        "weighted indicators. It does not represent a new API assessment "
+        "or an ML prediction."
+    )
+
+
 
 # ==============================================================================
 # PAGE 5: ML BENCHMARKS
@@ -873,54 +1207,77 @@ elif page == "Score Simulator":
 else:
     st.markdown("""
     <div class="executive-header">
-        <h1>ML Machine Learning Benchmarks & Model Evaluation</h1>
-        <p>Comparative validation matrix evaluating candidate ML models against baseline hybrid BFSS heuristics.</p>
+        <h1>Machine Learning Model Evaluation</h1>
+        <p>Decision Tree classification prototype and evaluation results.</p>
     </div>
     """, unsafe_allow_html=True)
 
+    st.markdown("### Current Model")
+
     st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
-    st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>Model Performance Comparison Matrix</div>", unsafe_allow_html=True)
-    
-    bench_data = pd.DataFrame({
-        "Model Architecture": ["Hybrid Heuristic BFSS", "XGBoost Classifier", "Random Forest Risk Model", "LightGBM Classifier"],
-        "Status": ["Active Baseline", "Candidate Model", "Candidate Model", "Candidate Model"],
-        "Accuracy": ["0.88", "0.93", "0.91", "0.92"],
-        "Precision": ["0.86", "0.92", "0.89", "0.91"],
-        "Recall": ["0.89", "0.94", "0.92", "0.93"],
-        "ROC-AUC": ["0.91", "0.96", "0.94", "0.95"],
-        "Inference Speed": ["< 2ms", "12ms", "18ms", "8ms"]
-    })
-    
-    st.dataframe(bench_data, use_container_width=True, hide_index=True)
+
+    st.markdown("**Decision Tree Classifier**")
+    st.write("Model type: Supervised Machine Learning")
+    st.write("Algorithm: Decision Tree")
+    st.write("Maximum depth: 3")
+    st.write("Random state: 42")
+    st.write("Input features: Four BFSS behavioural indicators")
+    st.write("Target classes: Stable, Moderate and Unstable")
+
     st.markdown('</div>', unsafe_allow_html=True)
 
-    st.markdown('<div style="height: 20px;"></div>', unsafe_allow_html=True)
-    
-    if HAS_PLOTLY:
-        st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
-        st.markdown("<div style='font-size:15px; font-weight:700; color:white; margin-bottom:14px;'>ROC-AUC & Precision Comparison Chart</div>", unsafe_allow_html=True)
-        
-        plot_df = bench_data.copy()
-        plot_df["ROC-AUC"] = plot_df["ROC-AUC"].astype(float)
-        plot_df["Precision"] = plot_df["Precision"].astype(float)
-        
-        fig_bm = px.bar(
-            plot_df,
-            x="Model Architecture",
-            y=["ROC-AUC", "Precision"],
-            barmode="group",
-            color_discrete_sequence=['#3B82F6', '#10B981']
+    st.markdown("### Actual Model Evaluation")
+
+    latest_result = st.session_state.get("latest_assessment")
+
+    if latest_result and latest_result.get("ml_test_accuracy") is not None:
+        accuracy = float(latest_result["ml_test_accuracy"])
+
+        st.metric(
+            "Decision Tree Test Accuracy",
+            f"{accuracy:.2f}%"
         )
-        fig_bm.update_layout(
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-            font=dict(color="#94A3B8"),
-            margin=dict(l=10, r=10, t=10, b=10),
-            height=280,
-            yaxis=dict(gridcolor='rgba(255,255,255,0.05)', range=[0.7, 1.0])
+
+        st.caption(
+            "This accuracy comes from the model's test split on the "
+            "existing synthetic dataset."
         )
-        st.plotly_chart(fig_bm, use_container_width=True)
-        st.markdown('</div>', unsafe_allow_html=True)
+    else:
+        st.info(
+            "Submit a new user assessment to display the Decision Tree "
+            "test accuracy returned by the backend."
+        )
+
+    st.markdown("### Future Model Experiments")
+
+    future_models = pd.DataFrame({
+        "Model": [
+            "Random Forest",
+            "Gradient Boosting",
+            "XGBoost",
+            "LightGBM"
+        ],
+        "Status": [
+            "Not evaluated",
+            "Not evaluated",
+            "Not evaluated",
+            "Not evaluated"
+        ]
+    })
+
+    st.dataframe(
+        future_models,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.warning(
+        "Research limitation: The current Decision Tree is trained using "
+        "behavioural labels derived from BFSS score thresholds. Its "
+        "accuracy measures reproduction of those labels, not independently "
+        "validated creditworthiness prediction. The dataset is small and synthetic."
+    )
+
 
 # Footer
 st.markdown("""

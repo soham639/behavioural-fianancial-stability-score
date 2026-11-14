@@ -1,0 +1,24 @@
+transaction_id,user_id,date,type,amount,category,description
+f13bb475-6a3d-4e47-9e04-0739f7a31bb7,U026,2026-01-05,CREDIT,25000.0,Salary,Monthly salary
+3e30562c-29a1-473d-867d-17d5b5d31664,U026,2026-01-10,DEBIT,6000.0,Shopping,Monthly expenses
+36b7ef5a-9841-4aa3-b6fc-702d333bfbec,U026,2026-02-05,CREDIT,26000.0,Salary,Monthly salary
+cbf160b9-cb92-400a-a291-1ab7d199f00b,U026,2026-02-10,DEBIT,6500.0,Shopping,Monthly expenses
+dceb098d-8460-4bdb-9525-23ed2682067c,U026,2026-03-05,CREDIT,25000.0,Salary,Monthly salary
+0d33025d-54e0-4435-86c1-bd6525afb72b,U026,2026-03-10,DEBIT,7000.0,Shopping,Monthly expenses
+7787814f-1539-414c-9ab3-25aed8cc748e,U027,2026-01-05,CREDIT,25000.0,Salary,Monthly salary
+7174ed02-f9b8-4872-ac28-77e1cb657467,U027,2026-01-15,DEBIT,6000.0,Shopping,Expenses
+11519150-0107-4d66-ac53-265c16aa1c2a,U027,2026-02-05,CREDIT,26000.0,Salary,Monthly salary
+8042b0c6-f0e9-4af2-9882-a3eed178d336,U027,2026-02-15,DEBIT,6500.0,Shopping,Expenses
+a4a636d1-5b28-45e1-b4a5-59eca4a49a22,U027,2026-03-05,CREDIT,25000.0,Salary,Monthly salary
+e6983d63-904b-4091-a5a7-4847e06adf0a,U027,2026-03-15,DEBIT,7000.0,Shopping,Expenses
+39f3359f-0e03-4c09-8e82-07a1b22d4bdd,U028,2026-01-05,CREDIT,25000.0,Salary,Monthly salary
+e231aaf1-4e10-4269-abe7-3cb55168a6e4,U028,2026-01-15,DEBIT,6000.0,Shopping,Monthly expenses
+b334dd0e-a0c9-4701-ae89-a229d2fe6c51,U028,2026-04-02,DEBIT,2000.0,Misc.,Emergency expenses
+46c95bcc-36e9-4f8d-b787-be881caf4104,U028,2026-02-01,CREDIT,20000.0,Salary,Monthly Salary
+1fe1a2a0-c71f-4828-9bc6-fa20b8d06041,U028,2026-02-20,DEBIT,5000.0,Shopping,Monthly expenses
+3a691027-ab4a-4b52-825b-f6239a81cb2a,U029,2026-01-05,CREDIT,45000.0,Salary,Monthly salary
+0bb73e44-707d-47a5-9e09-2e5dd91fca90,U029,2026-01-15,DEBIT,13000.0,Shopping,Monthly expenses
+17657083-45b0-4117-8a8f-ca97acfe8ecd,U029,2026-02-02,CREDIT,40000.0,Salary ,Monthly salary
+d0b71ab7-a9d5-4ecf-b688-74de7adb5ca6,U029,2026-02-27,DEBIT,15000.0,Medical ,Medical Emergency 
+307e3c29-f866-4d5f-af08-ca40ac84ef3d,U029,2026-03-03,CREDIT,15000.0,Rent ,Rental Income
+39b75ba1-6a4c-430a-867d-686b0d85834b,U029,2026-04-11,DEBIT,10000.0,Party ,Excursion
